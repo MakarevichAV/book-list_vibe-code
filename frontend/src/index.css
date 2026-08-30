@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: theme('colors.paper');
+  }
+
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+
+  *:focus-visible {
+    outline: 2px solid theme('colors.ink');
+    outline-offset: 2px;
+    border-radius: 1px;
+  }
+}
+
+@layer components {
+  /* Monospace uppercase micro-label — field labels, status tags, counts. */
+  .micro {
+    @apply font-mono text-[11px] uppercase tracking-micro text-muted;
+  }
+
+  /* Index-card style input: underline only, no box. */
+  .field-input {
+    @apply w-full border-0 border-b border-rule bg-transparent pb-1.5 pt-1
+      text-base text-ink placeholder:text-muted/60
+      focus:border-ink focus:outline-none focus:ring-0;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center border border-ink bg-ink px-4 py-2
+      font-sans text-sm font-medium text-paper transition-colors
+      hover:bg-transparent hover:text-ink;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

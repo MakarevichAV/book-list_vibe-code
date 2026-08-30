@@ -1,0 +1,258 @@
+openapi: 3.1.0
+info:
+  title: Reading List Tracker API
+  version: 1.0.0
+  description: >
+    REST API for the Reading List Tracker. Single user, no authentication in v1.
+    All responses are JSON. Served under the /api prefix; the frontend dev server
+    proxies /api to this service.
+servers:
+  - url: /api
+    description: Origin-relative; same host as the frontend
+
+paths:
+  /books:
+    get:
+      operationId: listBooks
+      summary: List books, newest first, optionally filtered by status
+      description: >
+        Returns all books ordered by createdAt descending (FR-012). When `status`
+        is supplied, only books with that status are returned (FR-007). An empty
+        array is a valid, non-error response (FR-008).
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Restrict to a single status. Omit for all books.
+          schema:
+            $ref: '#/components/schemas/BookStatus'
+      responses:
+        '200':
+          description: The (possibly empty) list of books, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Book'
+              examples:
+                twoBooks:
+                  value:
+                    - id: "665f1b2c9d4e8a0012a3b4c1"
+                      title: "The Left Hand of Darkness"
+                      author: "Ursula K. Le Guin"
+                      status: "reading"
+                      createdAt: "2026-08-30T10:15:00.000Z"
+                      updatedAt: "2026-08-30T10:40:00.000Z"
+                    - id: "665f1b2c9d4e8a0012a3b4c0"
+                      title: "Dune"
+                      author: "Frank Herbert"
+                      status: "want_to_read"
+                      createdAt: "2026-08-30T09:00:00.000Z"
+                      updatedAt: "2026-08-30T09:00:00.000Z"
+                empty:
+                  value: []
+        '400':
+          description: The `status` query value is not a recognized status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  message: "Unknown status filter."
+                  fields:
+                    status: "Must be one of: want_to_read, reading, done."
+
+    post:
+      operationId: createBook
+      summary: Add a book to the list
+      description: >
+        Creates a book (FR-001). `title` and `author` are required and must be
+        non-empty after trimming, max 300 chars (FR-002). `status` is optional and
+        defaults to `want_to_read` (FR-004). Duplicate title+author is allowed
+        (FR-011).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookRequest'
+            examples:
+              minimal:
+                value:
+                  title: "Piranesi"
+                  author: "Susanna Clarke"
+              withStatus:
+                value:
+                  title: "Piranesi"
+                  author: "Susanna Clarke"
+                  status: "done"
+      responses:
+        '201':
+          description: The created book.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+              example:
+                id: "665f1b2c9d4e8a0012a3b4c2"
+                title: "Piranesi"
+                author: "Susanna Clarke"
+                status: "want_to_read"
+                createdAt: "2026-08-30T11:00:00.000Z"
+                updatedAt: "2026-08-30T11:00:00.000Z"
+        '400':
+          description: Validation failed. `fields` names each offending field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                missingTitle:
+                  value:
+                    error:
+                      message: "Some fields are invalid."
+                      fields:
+                        title: "Title is required."
+                tooLong:
+                  value:
+                    error:
+                      message: "Some fields are invalid."
+                      fields:
+                        author: "Author must be at most 300 characters."
+                badStatus:
+                  value:
+                    error:
+                      message: "Some fields are invalid."
+                      fields:
+                        status: "Must be one of: want_to_read, reading, done."
+
+  /books/{id}:
+    patch:
+      operationId: updateBookStatus
+      summary: Change a book's status
+      description: >
+        Sets the book's status to any of the three allowed values, from any
+        current status, with no transition restrictions (FR-009). Setting the
+        same status is an accepted no-op (US3 scenario 4). The change is persisted
+        (FR-010).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The book's id (string form of the stored ObjectId).
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBookStatusRequest'
+            example:
+              status: "reading"
+      responses:
+        '200':
+          description: The updated book.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+              example:
+                id: "665f1b2c9d4e8a0012a3b4c0"
+                title: "Dune"
+                author: "Frank Herbert"
+                status: "reading"
+                createdAt: "2026-08-30T09:00:00.000Z"
+                updatedAt: "2026-08-30T12:05:00.000Z"
+        '400':
+          description: Missing or unrecognized `status` in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  message: "Some fields are invalid."
+                  fields:
+                    status: "Status is required."
+        '404':
+          description: No book exists with the given id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                error:
+                  message: "Book not found."
+
+components:
+  schemas:
+    BookStatus:
+      type: string
+      enum: [want_to_read, reading, done]
+      description: >
+        Wire value. UI labels: want_to_read -> "want to read", reading ->
+        "reading", done -> "done".
+
+    Book:
+      type: object
+      required: [id, title, author, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        author:
+          type: string
+          minLength: 1
+          maxLength: 300
+        status:
+          $ref: '#/components/schemas/BookStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateBookRequest:
+      type: object
+      required: [title, author]
+      properties:
+        title:
+          type: string
+          description: Required; non-empty after trim; <= 300 chars.
+        author:
+          type: string
+          description: Required; non-empty after trim; <= 300 chars.
+        status:
+          $ref: '#/components/schemas/BookStatus'
+      description: >
+        `status` omitted defaults to want_to_read.
+
+    UpdateBookStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/BookStatus'
+
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+            fields:
+              type: object
+              additionalProperties:
+                type: string
+              description: Optional per-field messages, keyed by field name.
