@@ -11,9 +11,8 @@ a book's status. Single user, no accounts.
 ## Prerequisites
 
 - Node.js 20+ and npm
-- MongoDB reachable at `mongodb://127.0.0.1:27017`
-  (local install, or `docker run -p 27017:27017 mongo:7`).
-  Tests do **not** need a running MongoDB — they use `mongodb-memory-server`.
+- A MongoDB the API can reach (see **Configuration** below).
+  Tests do **not** need one — they use `mongodb-memory-server`.
 
 ## Install
 
@@ -23,11 +22,34 @@ npm install
 
 This is an npm workspace; the single install covers `backend/` and `frontend/`.
 
+## Configuration
+
+The backend reads its settings from `backend/.env` (loaded via `dotenv`).
+`backend/.env` is gitignored; copy the template and fill it in:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+| Var | Required | Notes |
+|-----|----------|-------|
+| `MONGODB_URI` | yes (for `npm run dev` / `start`) | e.g. `mongodb://user:pass@localhost:27017/reading-list?authSource=admin` |
+| `PORT` | no | API port, defaults to `3000` |
+
+A quick local MongoDB via Docker:
+
+```bash
+docker run -d --name mongodb -p 27017:27017 \
+  -e MONGO_INITDB_ROOT_USERNAME=makar -e MONGO_INITDB_ROOT_PASSWORD=1234 \
+  mongo:8
+# -> MONGODB_URI=mongodb://makar:1234@localhost:27017/reading-list?authSource=admin
+```
+
 ## Run (two terminals)
 
 ```bash
-# Terminal 1 — API on http://localhost:3000
-MONGODB_URI="mongodb://127.0.0.1:27017/reading-list" npm run dev:backend
+# Terminal 1 — API on http://localhost:3000 (uses backend/.env)
+npm run dev:backend
 
 # Terminal 2 — SPA on http://localhost:5173 (proxies /api -> :3000)
 npm run dev:frontend
@@ -35,12 +57,9 @@ npm run dev:frontend
 
 Open <http://localhost:5173>.
 
-Environment variables (backend):
-
-| Var | Default |
-|-----|---------|
-| `PORT` | `3000` |
-| `MONGODB_URI` | `mongodb://127.0.0.1:27017/reading-list` |
+**No MongoDB handy?** `npm run dev:local --workspace backend` starts the API
+against a bundled, on-disk MongoDB (`mongodb-memory-server`, data under
+`backend/.dev-data/`) and ignores `MONGODB_URI`.
 
 ## Checks
 
