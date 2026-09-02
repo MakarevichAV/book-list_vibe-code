@@ -18,11 +18,28 @@ export const initialState: BooksState = {
   requestState: 'idle',
 };
 
+/** Rejection payload that preserves per-field messages from a 400 response. */
+export interface AddBookRejection {
+  message: string;
+  fields?: Record<string, string>;
+}
+
 export const fetchBooks = createAsyncThunk('books/fetchBooks', () => api.getBooks());
 
-export const addBook = createAsyncThunk('books/addBook', (input: CreateBookRequest) =>
-  api.createBook(input),
-);
+export const addBook = createAsyncThunk<
+  Book,
+  CreateBookRequest,
+  { rejectValue: AddBookRejection }
+>('books/addBook', async (input, { rejectWithValue }) => {
+  try {
+    return await api.createBook(input);
+  } catch (err) {
+    if (err instanceof api.ApiRequestError) {
+      return rejectWithValue({ message: err.message, fields: err.fields });
+    }
+    throw err;
+  }
+});
 
 export const changeStatus = createAsyncThunk(
   'books/changeStatus',
@@ -66,7 +83,8 @@ const booksSlice = createSlice({
       })
       .addCase(addBook.rejected, (state, action) => {
         state.requestState = 'error';
-        state.error = action.error.message ?? 'Could not add the book.';
+        state.error =
+          action.payload?.message ?? action.error.message ?? 'Could not add the book.';
       })
       .addCase(changeStatus.pending, (state) => {
         state.error = undefined;

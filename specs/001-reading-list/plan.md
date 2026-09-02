@@ -21,9 +21,18 @@ Vitest tests written test-first.
 
 **Primary Dependencies**:
 - Frontend: React 18, Redux Toolkit + React-Redux, React Router 6, Tailwind CSS 3, Vite 5
-- Backend: Express 4, Mongoose 8
+- Backend: Express 4, Mongoose 8, `dotenv` (config loading only — see Config below)
 
 **Storage**: MongoDB (single `books` collection via one Mongoose model)
+
+**Config** *(added T063/T064)*: The backend loads `backend/.env` via `dotenv`.
+`MONGODB_URI` is **required** — `server.ts` exits with a hint if it is unset (no
+hardcoded localhost fallback). `PORT` is optional (default 3000). `backend/.env`
+is gitignored; `backend/.env.example` is the committed template. `npm run dev:local`
+(script `backend/scripts/dev-with-mongo.mjs`) starts a bundled on-disk
+`mongodb-memory-server` and sets `MONGODB_URI` itself, for running without any
+MongoDB install; `dotenv` does not override an already-set var so the two paths
+coexist. See research.md Decisions 7 and 8.
 
 **Testing**: Vitest (single runner, both packages); React Testing Library for
 components; Supertest for Express integration tests; `mongodb-memory-server` for
@@ -106,12 +115,18 @@ backend/
 │   ├── middleware/
 │   │   └── errorHandler.ts      # centralized error → JSON + status code
 │   ├── app.ts                   # builds the Express app (no listen) — used by tests
-│   └── server.ts                # connects Mongo + app.listen
+│   └── server.ts                # loads .env, requires MONGODB_URI, connects Mongo + app.listen
+├── scripts/
+│   └── dev-with-mongo.mjs       # `dev:local` — bundled on-disk MongoDB, no install (research.md Decision 8)
 ├── tests/
 │   ├── unit/
-│   │   └── validation.test.ts
-│   └── integration/
-│       └── books.api.test.ts    # Supertest + mongodb-memory-server
+│   │   ├── validation.test.ts
+│   │   └── bookService.test.ts  # createBook / listBooks / updateBookStatus (mongodb-memory-server)
+│   ├── integration/
+│   │   └── books.api.test.ts    # Supertest + mongodb-memory-server
+│   └── helpers/
+│       └── db.ts                # in-memory Mongo connect/clear/close
+├── .env.example                 # committed template; real .env is gitignored
 ├── package.json
 ├── tsconfig.json
 └── vitest.config.ts

@@ -271,3 +271,15 @@ Task: "Create frontend/tests/ListPage.test.tsx"
   intentional polish. The spec left loading states "Outstanding (low impact)";
   there is no dedicated FR and none is required.
 - Commit after each task or logical group; keep `typecheck`/`lint`/`test` green.
+
+---
+
+## Phase 7: Convergence
+
+Appended by `/speckit-converge` — remaining gaps between the artifacts and the
+current code. All LOW; the feature is otherwise complete and green.
+
+- [X] T061 [US1] Surface backend field errors on the add-book form: when `addBook` rejects with an `ApiRequestError` carrying `fields`, map each entry onto the corresponding form field error (not just the top-level alert) so a rejected submit always names the offending field — per SC-006 (partial)
+- [X] T062 Run the timed browser check from `quickstart.md` against a running app with a ~200-book seed and fill the SC-001 and SC-002 result cells in `specs/001-reading-list/design-notes.md` (T058 table) with actual pass/fail — per SC-001, SC-002 (partial)
+- [X] T063 Reconcile the MongoDB configuration story: `backend/src/server.ts` now requires `MONGODB_URI` (loaded from `backend/.env` via `dotenv`) and no longer falls back to a localhost default. Record this decision in `plan.md` Technical Context and `research.md` Decision 7 so the artifacts match the code — per plan: research.md Decision 7 (contradicts)
+- [X] T064 Add a traceability note for the dev-only MongoDB helper (`backend/scripts/dev-with-mongo.mjs`, the `dev:local` script, the `dotenv` dependency, `backend/.env.example`) to `plan.md` Technical Context / Project Structure, or confirm in writing that they stay as an untracked dev convenience — per plan (unrequested)

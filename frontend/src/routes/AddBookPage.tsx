@@ -43,7 +43,20 @@ export function AddBookPage() {
     const result = await dispatch(
       addBook({ title: title.trim(), author: author.trim(), status }),
     );
-    if (addBook.fulfilled.match(result)) navigate('/');
+    if (addBook.fulfilled.match(result)) {
+      navigate('/');
+      return;
+    }
+    // Backend rejected: fold any per-field messages into the form so the
+    // offending field is always named (SC-006), not just the top-level alert.
+    const fields = addBook.rejected.match(result) ? result.payload?.fields : undefined;
+    if (fields) {
+      setErrors((prev) => ({
+        ...prev,
+        ...(fields.title ? { title: fields.title } : {}),
+        ...(fields.author ? { author: fields.author } : {}),
+      }));
+    }
   }
 
   return (

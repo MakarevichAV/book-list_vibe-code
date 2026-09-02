@@ -16,10 +16,18 @@ vi.mock('../src/lib/api', () => ({
   getBooks: vi.fn(),
   createBook: vi.fn(),
   updateBookStatus: vi.fn(),
-  ApiRequestError: class ApiRequestError extends Error {},
+  ApiRequestError: class ApiRequestError extends Error {
+    fields?: Record<string, string>;
+    constructor(message: string, fields?: Record<string, string>) {
+      super(message);
+      this.name = 'ApiRequestError';
+      this.fields = fields;
+    }
+  },
 }));
 
 const createBook = vi.mocked(api.createBook);
+const { ApiRequestError } = api;
 
 function madeBook(over: Partial<Book> = {}): Book {
   return {
@@ -77,6 +85,27 @@ describe('AddBookPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add to list' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Title is required.');
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('maps backend field errors onto the corresponding form fields (SC-006)', async () => {
+    createBook.mockRejectedValue(
+      new ApiRequestError('Some fields are invalid.', {
+        title: 'Title must be at most 300 characters.',
+        author: 'Author is required.',
+      }),
+    );
+    renderWithProviders(<AddBookPage />);
+
+    await userEvent.type(screen.getByLabelText('Title'), 'A valid-looking title');
+    await userEvent.type(screen.getByLabelText('Author'), 'A valid-looking author');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to list' }));
+
+    expect(
+      await screen.findByText('Title must be at most 300 characters.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Author is required.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Title')).toHaveAttribute('aria-invalid', 'true');
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 });

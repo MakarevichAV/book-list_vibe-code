@@ -98,8 +98,35 @@ integration is native. Hitting a real Mongo in tests — rejected; slower, state
 ## Decision 7 — Dev/run topology
 
 **Decision**: `frontend/` dev server (Vite, default port 5173) proxies `/api` to
-the `backend/` server (default port 3000) via Vite's `server.proxy`. Backend reads
-`MONGODB_URI` from the environment (default `mongodb://127.0.0.1:27017/reading-list`).
+the `backend/` server (default port 3000) via Vite's `server.proxy`. Backend loads
+configuration from `backend/.env` via `dotenv` and reads `MONGODB_URI` from the
+environment. `PORT` is optional (defaults to 3000).
 
 **Rationale**: Keeps the frontend origin-relative (`fetch('/api/books')`) in all
 environments, so no CORS handling and no environment-specific base URLs.
+
+**Amendment (2026-09-01, T063)**: `MONGODB_URI` is **required** — `server.ts`
+exits with a hint if it is unset, rather than falling back to a hardcoded
+`mongodb://127.0.0.1:27017/reading-list`. The previous implicit-localhost default
+was dropped so a misconfigured environment fails loudly instead of silently
+writing to the wrong database. `backend/.env` is gitignored; `backend/.env.example`
+is the committed template. For a zero-config run, `npm run dev:local` starts a
+bundled MongoDB (see Decision 8) and sets `MONGODB_URI` itself.
+
+## Decision 8 — No-install local MongoDB (`dev:local`)
+
+**Decision**: `backend/scripts/dev-with-mongo.mjs` (script `dev:local`) starts a
+`mongodb-memory-server` instance with a fixed port and an on-disk `dbPath`
+(`backend/.dev-data/`, gitignored) so data survives restarts, sets
+`process.env.MONGODB_URI` to its URI, then imports `src/server.ts`. It exists so
+the app can be run without installing or provisioning MongoDB.
+
+**Rationale**: `dotenv` does not override an already-set env var, so this path and
+the `.env` path (Decision 7) coexist cleanly — `dev:local` wins when used, `.env`
+otherwise. This adds one dependency, `dotenv`, which does not overlap any
+constitution stack choice (it is configuration loading, not a second
+state/router/HTTP/ODM library).
+
+**Alternatives considered**: Requiring a real MongoDB for every run — rejected as
+unnecessary friction for a single-user local tool. Docker-compose — heavier and
+still an install.
